@@ -208,15 +208,16 @@ def run_method(words:list[str], line:str):
                     f"\n  line: {Global.line_num}\n  not enough parameters for this method."
                 )
 
-            if not parameters[0] in draw_objects:
-                if not parameters[0] in groubs:
-                    push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
-                for i in draw_objects:
-                    if draw_objects[i][3] == parameters[0]:
-                        draw_objects[i][2] = True
-                return
-
-            draw_objects[parameters[0]][2] = True
+            for obj in parameters:
+                if not obj in draw_objects:
+                    if not obj in groubs:
+                        push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+                    for i in draw_objects:
+                        if draw_objects[i][3] == obj:
+                            draw_objects[i][2] = True
+                    return
+                
+                draw_objects[obj][2] = True
             
         case "show_all":
             for i in draw_objects:
@@ -227,16 +228,17 @@ def run_method(words:list[str], line:str):
                 push_error(
                     f"\n  line: {Global.line_num}\n  not enough parameters for this method."
                 )
-            if not parameters[0] in draw_objects:
-                if not parameters[0] in groubs:
-                    push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
-                for i in draw_objects:
-                    if draw_objects[i][3] == parameters[0]:
-                        draw_objects[i][2] = False
-                return
+            for obj in parameters:
+                if not obj in draw_objects:
+                    if not obj in groubs:
+                        push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+                    for i in draw_objects:
+                        if draw_objects[i][3] == obj:
+                            draw_objects[i][2] = False
+                    return
 
-            
-            draw_objects[parameters[0]][2] = False
+                
+                draw_objects[obj][2] = False
             
         case "hide_all":
             for i in draw_objects:
