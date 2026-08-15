@@ -9,7 +9,7 @@ import run
 import Global
 from Global import variables, draw_objects, push_error, groubs
 from parser import process_parameters, fix_text
-from animate import move, move_to
+from animate import move, move_to, animate_color
 
 parser = argparse.ArgumentParser(description="A compiler for .ty files.")
 
@@ -37,15 +37,21 @@ def save_object(line:str):
         push_error(
             f"\n   line: {Global.line_num}\n   missing value"
         )
-    if parts[0].strip() in groubs or parts[0].strip() in draw_objects or parts[0].strip() in variables:
-        push_error(
-            f"\n   line: {Global.line_num}\n   vraiable {parts[0].strip()} already exists."
-        )
+    if not Global.cur_groub:
+        if parts[0].strip() in groubs or parts[0].strip() in draw_objects or parts[0].strip() in variables:
+            push_error(
+                f"\n   line: {Global.line_num}\n   vraiable {parts[0].strip()} already exists."
+            )
+    else:
+        if parts[0].strip() in Global.cur_groub.children:
+            push_error(
+                f"\n   line: {Global.line_num}\n   vraiable {parts[0].strip()} already exists in this groub."
+            )
     
     
     parameters = process_parameters(line[line.find("=")+1 :].strip(), True)
 
-    obj = []
+    obj = None
     
     
     match object_type:
@@ -53,50 +59,55 @@ def save_object(line:str):
             if len(parameters) <3:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 3:
                 color = parameters[3]
 
             start = parameters[0]
             end = parameters[1]
-            obj = [
-                pygame.draw.aaline,
-                [color,start,end, parameters[2]],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Line(
+                start,
+                end,
+                parameters[2],
+                color
+            )
         case 'lines':
             if len(parameters) <1:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 1:
                 color = parameters[1]
 
             points = parameters[0]
-            obj = [
-                pygame.draw.aalines,
-                [color,False,points],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Lines(
+                points,
+                color
+            )
         case 'polygon':
             if len(parameters) <2:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 2:
                 color = parameters[2]
 
             width = parameters[1]
             points = parameters[0]
-            obj = [
-                pygame.draw.polygon,
-                [color,points,width],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Polygon(
+                points,
+                width,
+                color
+            )
         case 'rect':
             if len(parameters) <2:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 2:
                 color = parameters[2]
             
@@ -105,16 +116,17 @@ def save_object(line:str):
             pos[0] -= size[0]/2
             pos[1] -= size[1]/2
             
-            obj = [
-                pygame.draw.rect,
-                [color,pygame.Rect(*pos,*size)],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Rect(
+                pos,
+                size,
+                color
+            )
         case 'ellipse':
             if len(parameters) <2:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 2:
                 color = parameters[2]
             
@@ -123,31 +135,33 @@ def save_object(line:str):
             pos[0] -= size[0]/2
             pos[1] -= size[1]/2
             
-            obj = [
-                pygame.draw.ellipse,
-                [color,pygame.Rect(*pos,*size)],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Ellipse(
+                pos,
+                size,
+                color
+            )
         case 'circle':
             if len(parameters) <2:
                 push_error(f"\n  line: {Global.line_num}\n  not enough parameters for this type.")
             
+            color = [0,0,0,255]
+
             if len(parameters) > 2:
                 color = parameters[2]
             
-            obj = [
-                pygame.draw.aacircle,
-                [color,parameters[0], parameters[1]],
-                False,
-                Global.cur_groub
-            ]
+            obj = Global.Circle(
+                parameters[0],
+                parameters[1],
+                color
+            )
     
     obj_name = parts[0].strip()
-    if obj[3]:
-        obj_name = obj[3] +"."+ obj_name
+    if Global.cur_groub:
+        obj.visible = True
+        Global.cur_groub.children[obj_name] = obj
+    else:
+        draw_objects[obj_name] = obj
     
-    draw_objects[obj_name] = obj
     
     
 
@@ -199,8 +213,35 @@ def run_method(words:list[str], line:str):
             
             if len(color) != 3:
                 push_error(f"\n   line: {Global.line_num}\n   color most be three numbers list.")
-            Global.background_color = color
+            
+            if len(parameters) >1:
+                thread = threading.Thread(target=animate_color, args=[Global.background_color, color, parameters[1]])
 
+                thread.start()
+            else:
+                Global.background_color = color
+
+        case "set_color":
+            if len(parameters) <2:
+                push_error(
+                    f"\n  line: {Global.line_num}\n  not enough parameters for this method."
+                )
+            if not parameters[0] in draw_objects:
+                push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object.")
+            obj = draw_objects[parameters[0]]
+            color = parameters[1]
+            if not isinstance(color, list):
+                push_error(f"\n   line: {Global.line_num}\n   color most be a list.")
+            
+            if len(color) != 3:
+                push_error(f"\n   line: {Global.line_num}\n   color most be three numbers list.")
+            
+            if len(parameters) >2:
+                thread = threading.Thread(target=animate_color, args=[obj.color, color, parameters[2]])
+
+                thread.start()
+            else:
+                obj.color = color
         
         case "show":
             if len(parameters) <1:
@@ -212,16 +253,16 @@ def run_method(words:list[str], line:str):
                 if not obj in draw_objects:
                     if not obj in groubs:
                         push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
-                    for i in draw_objects:
-                        if draw_objects[i][3] == obj:
-                            draw_objects[i][2] = True
+                    groubs[obj].visible = True
                     return
                 
-                draw_objects[obj][2] = True
+                draw_objects[obj].visible = True
             
         case "show_all":
             for i in draw_objects:
-                draw_objects[i][2] = True
+                draw_objects[i].visible = True
+            for i in groubs:
+                groubs[i].visible = True
         
         case "hide":
             if len(parameters) <1:
@@ -232,17 +273,17 @@ def run_method(words:list[str], line:str):
                 if not obj in draw_objects:
                     if not obj in groubs:
                         push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
-                    for i in draw_objects:
-                        if draw_objects[i][3] == obj:
-                            draw_objects[i][2] = False
+                    groubs[obj].visible = True
                     return
 
                 
-                draw_objects[obj][2] = False
+                draw_objects[obj].visible = False
             
         case "hide_all":
             for i in draw_objects:
-                draw_objects[i][2] = False
+                draw_objects[i].visible = False
+            for i in groubs:
+                groubs[i].visible = False
             
         case "save_image":
             if len(parameters) <1:
@@ -253,7 +294,7 @@ def run_method(words:list[str], line:str):
                 push_error(
                     f"\n  line: {Global.line_num}\n  parameter 1 expected string but got {type(parameters[0])} instead."
                 )
-            run.save_image(draw_objects, parameters[0])
+            run.save_image(parameters[0])
         
         case "wait":
             if len(parameters) <1:
@@ -267,14 +308,19 @@ def run_method(words:list[str], line:str):
                 push_error(
                     f"\n  line: {Global.line_num}\n  not enough parameters for this method."
                 )
-            if not parameters[0] in draw_objects and not parameters[0] in groubs:
-                push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+            obj = None
+            if parameters[0] in draw_objects:
+                obj = draw_objects[parameters[0]]
+            else:
+                if not parameters[0] in groubs:
+                    push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+                obj = groubs[parameters[0]]
             
             ease = None
             if len(parameters) > 3:
                 ease = parameters[3]
 
-            thread = threading.Thread(target=move, args=[parameters[0], parameters[1], parameters[2],ease])
+            thread = threading.Thread(target=move, args=[obj, parameters[1], parameters[2],ease])
 
             thread.start()
         
@@ -284,21 +330,26 @@ def run_method(words:list[str], line:str):
                 push_error(
                     f"\n  line: {Global.line_num}\n  not enough parameters for this method."
                 )
-            if not parameters[0] in draw_objects and not parameters[0] in groubs:
-                push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+            obj = None
+            if parameters[0] in draw_objects:
+                obj = draw_objects[parameters[0]]
+            else:
+                if not parameters[0] in groubs:
+                    push_error(f"\n  line: {Global.line_num}\n  first parameter for this method has to be an object or a groub.")
+                obj = groubs[parameters[0]]
             
             ease = None
             if len(parameters) > 3:
                 ease = parameters[3]
             
-            thread = threading.Thread(target=move_to, args=[parameters[0], parameters[1], parameters[2],ease])
+            thread = threading.Thread(target=move_to, args=[obj, parameters[1], parameters[2],ease])
 
             thread.start()
         
 
 
         case "run":
-            thread = threading.Thread(target=run.start, args=[draw_objects])
+            thread = threading.Thread(target=run.start)
 
             thread.start()
 
@@ -317,9 +368,7 @@ with open(file_path,'r',encoding='utf-8') as f:
         
         
         if '(' in words[0]:
-            if not line.strip().endswith(')'):
-                print("Line %d is not right" %Global.line_num)
-                break
+            
             run_method(words, line)
         elif words[0]== "var":
             if not "=" in line:
@@ -360,8 +409,8 @@ with open(file_path,'r',encoding='utf-8') as f:
             if len(pos) != 2:
                 push_error(f"\n   line: {Global.line_num}\n   position most be a two values list.")
             
-            groubs[words[1]] = [pos]
-            Global.cur_groub = words[1]
+            groubs[words[1]] = Global.Groub(pos)
+            Global.cur_groub = groubs[words[1]]
             
         elif words[0] == "endgroub":
             Global.cur_groub = None

@@ -50,76 +50,20 @@ def ease_out_back(t):
 
 #endregion
 
-def move(name: str, dist: list, dur: float, easing_func=None):
-    obg = draw_objects.get(name)
-    start = []
-    is_groub = False
+def move(obj: str, dist: list, dur: float, easing_func=None):
+    point = obj.position
+    to = [point[0]+dist[0],point[1]+dist[1]]
 
-    if not obg:
-        obg = Global.groubs.get(name)
-        is_groub = True
+    animate_point(point, to, dur, easing_func)
 
-    if not is_groub:
-        match obg[0]:
-            case pygame.draw.aacircle:
-                start = list(obg[1][1])
-            case pygame.draw.rect | pygame.draw.ellipse:
-                start = list(obg[1][1].center)
-            case pygame.draw.aaline:
-                line_start = obg[1][1]
-                start = list(line_start)
-            case pygame.draw.aalines:
-                start = obg[1][2][0]
-            case pygame.draw.polygon:
-                start = obg[1][1][0]
-            
-    else:
-        start = obg[0]
+
+def move_to(obj, to: list, dur: float, easing_func=None):
+    point = obj.position
+    animate_point(point, to, dur, easing_func)
     
+def animate_point(point, to, dur, easing_func):
     
-    to = [start[0]+dist[0],start[1]+dist[1]]
-
-
-    move_to(name, to, dur, easing_func)
-
-
-def move_to(name: str, to: list, dur: float, easing_func=None):
-    obg = draw_objects.get(name)
-    start = []
-    is_rect = False
-    is_lines = False
-    is_polygon = False
-    line_length = None
-    is_groub = False
-
-    if not obg:
-        obg = Global.groubs.get(name)
-        is_groub = True
-
-    if not is_groub:
-        match obg[0]:
-            case pygame.draw.aacircle:
-                start = list(obg[1][1])
-            case pygame.draw.rect | pygame.draw.ellipse:
-                start = list(obg[1][1].center)
-                is_rect = True
-            case pygame.draw.aaline:
-                line_start = obg[1][1]
-                line_end = obg[1][2]
-                line_length = [line_end[0] - line_start[0], line_end[1] - line_start[1]]
-                start = list(line_start)
-            case pygame.draw.aalines:
-                start = obg[1][2][0]
-                is_lines = True
-            case pygame.draw.polygon:
-                start = obg[1][1][0]
-                is_polygon = True
-    else:
-        start = obg[0]
-    
-    original_start = list(start)
     frame_num = int(30 * dur)
-    
     
     easing_dict = {
         "ease_in": ease_in,
@@ -129,11 +73,8 @@ def move_to(name: str, to: list, dur: float, easing_func=None):
         "ease_out_back": ease_out_back
     }
     
-    
     active_easing = easing_dict.get(easing_func) if easing_func else None
-    pre_center = original_start.copy()
-
-    saved_val = [0,0]
+    
     
     for frame in range(1, frame_num + 1):
         
@@ -143,37 +84,28 @@ def move_to(name: str, to: list, dur: float, easing_func=None):
         if active_easing:
             t = active_easing(t)
         
+        current_x = lerp(point[0], to[0], t)
+        current_y = lerp(point[1], to[1], t)
         
-            
-        current_x = lerp(original_start[0], to[0], t)
-        current_y = lerp(original_start[1], to[1], t)
-        
-        if is_groub:
-            obg[0][0] += current_x-pre_center[0]
-            obg[0][1] += current_y-pre_center[1]
-        elif is_rect:
-            obg[1][1].centerx += int(current_x-pre_center[0])
-            obg[1][1].centery += int(current_y-pre_center[1])
-
-            saved_val[0] = (current_x-pre_center[0]) - int(current_x-pre_center[0])
-            saved_val[1] = (current_y-pre_center[1]) - int(current_y-pre_center[1])
-        elif line_length:
-            obg[1][1][0] += current_x - pre_center[0]
-            obg[1][1][1] += current_y - pre_center[1]
-
-            obg[1][2][0] += current_x - pre_center[0]
-            obg[1][2][1] += current_y - pre_center[1]
-        elif is_lines:
-            for i in obg[1][2]:
-                i[0] += current_x - pre_center[0]
-                i[1] += current_y - pre_center[1]
-        elif is_polygon:
-            for i in obg[1][1]:
-                i[0] += current_x - pre_center[0]
-                i[1] += current_y - pre_center[1]
-        else:
-            obg[1][1][0] += current_x-pre_center[0]
-            obg[1][1][1] += current_y-pre_center[1]
-        
-        pre_center = [current_x-saved_val[0],current_y-saved_val[1]]
+        point[0] = current_x
+        point[1] = current_y
         time.sleep(1/30)
+
+
+
+def animate_color(varible, color, dur):
+    if not dur:
+        varible[0] = color[0]
+        varible[1] = color[1]
+        varible[2] = color[2]
+        return
+    frames = int(30 * dur)
+
+    step = [(color[0]-varible[0])/frames, (color[1]-varible[1])/frames, (color[2]-varible[2])/frames]
+    
+    for i in range(frames):
+        varible[0] +=step[0]
+        varible[1] +=step[1]
+        varible[2] +=step[2]
+        time.sleep(1/30)
+    varible = color
